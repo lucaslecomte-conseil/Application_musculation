@@ -158,6 +158,29 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .body-hero-icon{font-size:22px}
 .body-hero-title{font-size:14px;font-weight:600}
 .body-hero-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.imp-ta{display:block;width:calc(100% - 40px);margin:14px 20px 0;min-height:160px;max-height:38vh;resize:none;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 14px;font-size:16px;line-height:1.4;color:var(--text);font-family:'DM Mono',monospace}
+.imp-ta:focus{outline:none;border-color:rgba(200,241,53,0.4)}
+.imp-box{margin:12px 20px 0;padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.imp-box.imp-inline{margin:10px 0 0}
+.imp-err{background:rgba(255,92,92,0.1);border:1px solid rgba(255,92,92,0.35);color:#ff9a9a}
+.imp-warn{background:rgba(255,184,77,0.1);border:1px solid rgba(255,184,77,0.3);color:#ffb84d}
+.imp-box-title{font-weight:600;margin-bottom:4px}
+.imp-line{margin-top:3px}
+.imp-actions{padding:14px 20px 0}
+.imp-actions .btn-ghost{margin-top:8px}
+.imp-row{display:flex;gap:8px}
+.imp-row .btn-ghost{margin-top:0;width:auto;flex:0 0 38%}
+.imp-row .btn-primary{flex:1}
+#imp-preview{padding:14px 20px 0}
+.imp-prev-title{font-size:18px;font-weight:600;letter-spacing:-0.02em;overflow-wrap:anywhere}
+.imp-prev-sub{font-size:12px;color:var(--text2);margin:4px 0 10px;font-family:'DM Mono',monospace}
+.imp-exo{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;margin-top:10px}
+.imp-exo-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.imp-exo-name{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.imp-flag{font-size:10px;color:var(--accent);border:1px solid rgba(200,241,53,0.3);background:var(--accent-dim);padding:2px 7px;border-radius:99px;text-transform:uppercase;letter-spacing:0.04em}
+.imp-exo-meta{font-size:11px;color:var(--text3);margin:3px 0 6px}
+.imp-serie{display:flex;gap:10px;font-size:13px;font-family:'DM Mono',monospace;padding:3px 0}
+.imp-serie-n{color:var(--text3);width:16px;flex-shrink:0}
 .body-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .body-form-field{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
 .body-form-label{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px}
@@ -195,6 +218,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
         <div>
           <div class="body-hero-title">Suivi corporel</div>
           <div class="body-hero-sub">Poids, mensurations, composition</div>
+        </div>
+      </div>
+      <span style="color:var(--text3)">›</span>
+    </div>
+    <div class="body-hero" id="btn-import" role="button" onclick="openImportModal()">
+      <div class="body-hero-left">
+        <span class="body-hero-icon">📥</span>
+        <div>
+          <div class="body-hero-title">Importer une séance</div>
+          <div class="body-hero-sub">Coller un JSON (ChatGPT…)</div>
         </div>
       </div>
       <span style="color:var(--text3)">›</span>
@@ -472,6 +505,32 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     </div>
     <div style="padding:0 20px 8px">
       <button class="btn-primary" onclick="confirmCustomExo()">Ajouter à la séance</button>
+    </div>
+  </div>
+</div>
+<!-- ═══ MODAL IMPORT SÉANCE ═══ -->
+<div class="modal-overlay" id="import-modal" onclick="closeImportOutside(event)">
+  <div class="modal-sheet" style="max-height:92vh" role="dialog" aria-modal="true" aria-labelledby="imp-title">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="imp-title">Importer une séance</div>
+    <div id="imp-errors" class="imp-box imp-err" role="alert" style="display:none"></div>
+    <div id="imp-step-input">
+      <textarea class="imp-ta" id="imp-text" aria-label="JSON de la séance" placeholder='Colle ici le JSON : {"version":1,"nom":"Bras","exercices":[…]}' autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+      <div class="imp-actions">
+        <div class="imp-row">
+          <button class="btn-ghost" onclick="pasteImportFromClipboard()">📋 Coller</button>
+          <button class="btn-primary" onclick="previewImport()">Aperçu</button>
+        </div>
+        <button class="btn-ghost" onclick="closeImportModal()">Annuler</button>
+      </div>
+    </div>
+    <div id="imp-step-preview" style="display:none">
+      <div id="imp-preview"></div>
+      <div class="imp-actions">
+        <button class="btn-primary" id="imp-confirm" onclick="confirmImport()">Ouvrir la séance</button>
+        <button class="btn-ghost" onclick="impShowStep('input')">← Modifier le JSON</button>
+        <button class="btn-ghost" onclick="closeImportModal()">Annuler</button>
+      </div>
     </div>
   </div>
 </div>
@@ -950,7 +1009,7 @@ function finishSession() {
   CS.duration=elapsed; clearInterval(sTI); clearInterval(rTI); rRun=false;
   const muscles=[...new Set(CS.exercices.filter(e=>e.type!=='cardio').map(e=>e.muscle))];
   const hasC=CS.exercices.some(e=>e.type==='cardio');
-  CS.name=(hasC?'🏃 ':'')+( muscles.slice(0,2).join(' / ')||'Séance');
+  CS.name=CS.importName||((hasC?'🏃 ':'')+( muscles.slice(0,2).join(' / ')||'Séance'));
   document.getElementById('recap-date').textContent=fmtDate(CS.startTime);
   document.getElementById('recap-notes').value='';
   sPhotos=[]; document.getElementById('photos-preview').innerHTML='';
@@ -1432,6 +1491,334 @@ async function renderBodyScreen() {
   } else {
     chartWrap.style.display = 'none';
   }
+}
+
+// ── IMPORT SÉANCE (JSON v1) ──
+// Colle un JSON (ex. généré par ChatGPT) → aperçu → séance modifiable pré-remplie.
+// Rien n'est écrit dans l'historique : la séance n'y entre que via « Enregistrer » (saveSession).
+// Les textes importés ne passent jamais par innerHTML (aperçu en DOM/textContent) et les noms
+// contenant < > " ` \ ou des caractères de contrôle sont refusés (renderExos() utilise innerHTML).
+const IMPORT_MAX = { chars: 100000, exos: 40, series: 30, text: 80 };
+const IMPORT_TAGS = ['superset', 'dropset', 'myset'];
+const IMPORT_PHASES = ['main', 'warmup', 'finisher'];
+const IMPORT_CHARGE_MODES = { total: 'total', poidstotal: 'total', parhaltere: 'single', perdumbbell: 'single', single: 'single' };
+const IMPORT_TOP_KEYS = ['version', 'nom', 'exercices'];
+const IMPORT_EXO_KEYS = ['nom', 'muscle', 'outil', 'chargeMode', 'tag', 'phase', 'series'];
+const IMPORT_BAD_CHARS = /[<>"`\\\u0000-\u001f\u007f]/;
+let importPending = null;
+
+const impNorm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const impShort = v => { const t = typeof v === 'string' ? '"' + v + '"' : JSON.stringify(v); return String(t).slice(0, 30); };
+
+function impLev(a, b) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 2) return 9;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+
+function impStr(v, label, errs, required) {
+  if (v === undefined || v === null || v === '') { if (required) errs.push(label + ' : valeur manquante'); return null; }
+  if (typeof v !== 'string') { errs.push(label + ' : doit être du texte (reçu ' + impShort(v) + ')'); return null; }
+  const t = v.trim().replace(/\s+/g, ' ');
+  if (!t) { if (required) errs.push(label + ' : valeur vide'); return null; }
+  if (t.length > IMPORT_MAX.text) { errs.push(label + ' : trop long (max ' + IMPORT_MAX.text + ' caractères)'); return null; }
+  if (IMPORT_BAD_CHARS.test(t)) { errs.push(label + ' : caractères interdits (< > " ` \\)'); return null; }
+  return t;
+}
+
+// Retourne un nombre, ou null (avec erreur si invalide / absent et requis)
+function impNum(v, label, errs, opt) {
+  if (v === undefined || v === null || v === '') { if (opt.required) errs.push(label + ' : valeur manquante'); return null; }
+  let n = v;
+  if (typeof v === 'string' && /^\d+([.,]\d+)?$/.test(v.trim())) n = parseFloat(v.trim().replace(',', '.'));
+  if (typeof n !== 'number' || !isFinite(n)) { errs.push(label + ' : ' + impShort(v) + " n'est pas un nombre"); return null; }
+  if (opt.int && !Number.isInteger(n)) { errs.push(label + ' : doit être un entier (reçu ' + n + ')'); return null; }
+  if (n < opt.min || n > opt.max) { errs.push(label + ' : doit être entre ' + opt.min + ' et ' + opt.max + ' (reçu ' + n + ')'); return null; }
+  return n;
+}
+
+function impFindExo(name) {
+  const key = impNorm(name);
+  const pool = EXOS.concat(getSavedExos());
+  const hit = pool.find(e => impNorm(e.name) === key);
+  if (hit) return { hit };
+  const near = pool.filter(e => {
+    const k = impNorm(e.name);
+    return (key.length >= 4 && (k.includes(key) || key.includes(k))) || impLev(k, key) <= 2;
+  }).slice(0, 3).map(e => e.name);
+  return { near };
+}
+
+function impUnknownKeys(obj, allowed, label, warnings) {
+  const extra = Object.keys(obj).filter(k => !allowed.includes(k));
+  if (extra.length) warnings.push(label + ' : champ(s) ignoré(s) → ' + extra.slice(0, 5).join(', '));
+}
+
+// Valide et convertit. Retourne { ok, errors[], warnings[], session:{nom, exercices[]}, newNames[] }
+function parseImportJSON(text) {
+  const errors = [], warnings = [], newNames = [];
+  const fail = m => ({ ok: false, errors: [m], warnings });
+  if (typeof text !== 'string' || !text.trim()) return fail('Colle d\'abord le JSON de la séance.');
+  if (text.length > IMPORT_MAX.chars) return fail('Texte trop long (max ' + IMPORT_MAX.chars + ' caractères).');
+
+  let src = text.replace(/^﻿/, '').trim();
+  const fence = src.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
+  if (fence) src = fence[1].trim();
+  let data;
+  try { data = JSON.parse(src); }
+  catch (e1) {
+    try {
+      data = JSON.parse(src.replace(/[“”„]/g, '"'));
+      warnings.push('Guillemets typographiques remplacés automatiquement.');
+    } catch (e2) {
+      return fail('JSON invalide (' + String(e1.message).slice(0, 120) + '). Colle le JSON complet, sans texte autour.');
+    }
+  }
+
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('Le JSON doit être un objet { "version":1, "exercices":[…] }.');
+  if (data.version !== 1) return fail('version : attendu 1 (reçu ' + (data.version === undefined ? 'rien' : impShort(data.version)) + ').');
+  impUnknownKeys(data, IMPORT_TOP_KEYS, 'Séance', warnings);
+  const nom = impStr(data.nom, 'nom de la séance', errors, false) || 'Séance importée';
+  if (!Array.isArray(data.exercices) || !data.exercices.length) return fail('exercices : liste manquante ou vide.');
+  if (data.exercices.length > IMPORT_MAX.exos) return fail('Trop d\'exercices (max ' + IMPORT_MAX.exos + ').');
+
+  const exercices = [];
+  data.exercices.forEach((ex, i) => {
+    const pre = 'Exercice ' + (i + 1);
+    if (!ex || typeof ex !== 'object' || Array.isArray(ex)) { errors.push(pre + ' : doit être un objet.'); return; }
+    const name = impStr(ex.nom, pre + ' : nom', errors, true);
+    if (!name) return;
+    const L = pre + ' « ' + name + ' »';
+    impUnknownKeys(ex, IMPORT_EXO_KEYS, L, warnings);
+
+    // ── reconnaissance de l'exercice ──
+    const found = impFindExo(name);
+    let canonical, muscle, tool, isNew = false;
+    if (found.hit) {
+      canonical = found.hit.name; muscle = found.hit.muscle || 'Personnalisé'; tool = found.hit.tool;
+      if (ex.outil !== undefined && ex.outil !== tool) warnings.push(L + ' : "outil" ignoré, la bibliothèque indique ' + tool + '.');
+    } else {
+      const m = impStr(ex.muscle, L + ' : muscle', errors, false);
+      const toolOk = TOOLS.includes(ex.outil);
+      if (m && toolOk) { canonical = name; muscle = m; tool = ex.outil; isNew = true; }
+      else {
+        if (ex.outil !== undefined && !toolOk) errors.push(L + ' : outil invalide (' + TOOLS.join(', ') + ').');
+        else if (!errors.some(e => e.startsWith(L + ' : muscle')))
+          errors.push(L + ' : exercice non reconnu.' + (found.near.length ? ' Voulais-tu dire : ' + found.near.join(' / ') + ' ?' : '') +
+            ' Utilise un nom de la bibliothèque, ou ajoute "muscle" et "outil" pour un nouvel exercice.');
+        return;
+      }
+    }
+    const type = (tool === 'Cardio') ? 'cardio' : (tool === 'Poids corps' ? 'bodyweight' : 'strength');
+
+    // ── tag / phase ──
+    let tag = null, phase = null;
+    if (ex.tag !== undefined && ex.tag !== null) {
+      if (IMPORT_TAGS.includes(ex.tag)) tag = ex.tag; else errors.push(L + ' : tag invalide (' + IMPORT_TAGS.join(', ') + ').');
+    }
+    if (ex.phase !== undefined && ex.phase !== null) {
+      if (IMPORT_PHASES.includes(ex.phase)) phase = ex.phase === 'main' ? null : ex.phase; else errors.push(L + ' : phase invalide (' + IMPORT_PHASES.join(', ') + ').');
+    }
+
+    // ── séries ──
+    if (!Array.isArray(ex.series) || !ex.series.length) { errors.push(L + ' : series manquantes ou vides.'); return; }
+    if (ex.series.length > IMPORT_MAX.series) { errors.push(L + ' : trop de séries (max ' + IMPORT_MAX.series + ').'); return; }
+    const sErr = [];
+    const sLabel = si => L + ' série ' + (si + 1);
+    const rows = ex.series.map((s, si) => {
+      if (!s || typeof s !== 'object' || Array.isArray(s)) { sErr.push(sLabel(si) + ' : doit être un objet.'); return null; }
+      return s;
+    });
+    if (sErr.length) { errors.push(...sErr); return; }
+
+    let dbMode = null, bwMode = null, series = [];
+    if (type === 'strength') {
+      const isDB = tool === 'Haltères' || tool === 'Poulie';
+      const raw = ex.chargeMode;
+      let mode = null;
+      if (raw !== undefined && raw !== null) {
+        mode = typeof raw === 'string' ? IMPORT_CHARGE_MODES[impNorm(raw).replace(/ /g, '')] : undefined;
+        if (!mode) { errors.push(L + ' : chargeMode invalide (attendu "total" ou "par_haltere", reçu ' + impShort(raw) + ').'); return; }
+      }
+      if (isDB) {
+        if (!mode) { mode = tool === 'Haltères' ? 'single' : 'total'; warnings.push(L + ' : chargeMode absent → ' + (mode === 'single' ? 'kg par haltère' : 'poids total') + ' par défaut.'); }
+        dbMode = mode;
+      } else if (mode === 'single') {
+        errors.push(L + ' : "par_haltere" impossible avec l\'outil ' + tool + ' (utiliser "total").'); return;
+      }
+      let missingKg = false;
+      rows.forEach((s, si) => {
+        impUnknownKeys(s, ['reps', 'kg'], sLabel(si), warnings);
+        const reps = impNum(s.reps, sLabel(si) + ' : reps', errors, { min: 1, max: 200, int: true, required: true });
+        const kg = impNum(s.kg, sLabel(si) + ' : kg', errors, { min: 0, max: 1000, required: false });
+        if (kg === null && (s.kg === undefined || s.kg === null || s.kg === '')) missingKg = true;
+        series.push({ charge: kg === null ? '' : String(kg), unit: 'kg', reps: reps === null ? '' : String(reps), done: false });
+      });
+      if (missingKg) warnings.push(L + ' : charge (kg) manquante sur certaines séries — à compléter.');
+    } else if (type === 'bodyweight') {
+      if (ex.chargeMode !== undefined && ex.chargeMode !== 'total') warnings.push(L + ' : chargeMode ignoré (poids du corps).');
+      const modes = new Set();
+      rows.forEach((s, si) => {
+        impUnknownKeys(s, ['reps', 'duree'], sLabel(si), warnings);
+        const hasR = s.reps !== undefined && s.reps !== null && s.reps !== '';
+        const hasD = s.duree !== undefined && s.duree !== null && s.duree !== '';
+        if (hasR === hasD) { errors.push(sLabel(si) + ' : indique soit "reps", soit "duree" (secondes).'); return; }
+        const row = { reps: '', duree: '', done: false };
+        if (hasR) { const n = impNum(s.reps, sLabel(si) + ' : reps', errors, { min: 1, max: 500, int: true, required: true }); row.reps = n === null ? '' : String(n); modes.add('reps'); }
+        else { const n = impNum(s.duree, sLabel(si) + ' : duree (sec)', errors, { min: 1, max: 3600, int: true, required: true }); row.duree = n === null ? '' : String(n); modes.add('duree'); }
+        series.push(row);
+      });
+      if (modes.size > 1) { errors.push(L + ' : mélange de "reps" et "duree" dans le même exercice.'); return; }
+      bwMode = modes.has('duree') ? 'duree' : 'reps';
+    } else { // cardio : une seule ligne utilisée par l'app
+      if (rows.length > 1) warnings.push(L + ' : cardio → seule la 1ʳᵉ série est utilisée.');
+      const s = rows[0];
+      impUnknownKeys(s, ['duree', 'vitesse', 'inclinaison'], sLabel(0), warnings);
+      const d = impNum(s.duree, sLabel(0) + ' : duree (min)', errors, { min: 1, max: 600, required: true });
+      const v = impNum(s.vitesse, sLabel(0) + ' : vitesse (km/h)', errors, { min: 0, max: 40, required: false });
+      const inc = impNum(s.inclinaison, sLabel(0) + ' : inclinaison (%)', errors, { min: 0, max: 40, required: false });
+      series = [{ duree: d === null ? '' : String(d), vitesse: v === null ? '' : String(v), inclinaison: inc === null ? '' : String(inc), done: false }];
+    }
+
+    if (isNew) newNames.push(canonical);
+    const out = { name: canonical, muscle, tool, type, dbMode, bwMode, series };
+    if (tag) out.tag = tag;
+    if (phase) out.phase = phase;
+    exercices.push(out);
+  });
+
+  if (errors.length) return { ok: false, errors, warnings };
+  return { ok: true, errors, warnings, newNames, session: { nom, exercices } };
+}
+
+// ── UI ──
+function impEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function openImportModal() {
+  importPending = null;
+  document.getElementById('imp-text').value = '';
+  impShowStep('input');
+  document.getElementById('import-modal').classList.add('open');
+}
+function closeImportModal() {
+  importPending = null;
+  document.getElementById('import-modal').classList.remove('open');
+}
+function closeImportOutside(e) {
+  // Ne ferme pas en tapant à côté si du texte/aperçu est en cours (évite de perdre un collage)
+  if (e.target !== document.getElementById('import-modal')) return;
+  if (!document.getElementById('imp-text').value.trim() && !importPending) closeImportModal();
+}
+function impShowStep(step) {
+  document.getElementById('imp-step-input').style.display = step === 'input' ? '' : 'none';
+  document.getElementById('imp-step-preview').style.display = step === 'preview' ? '' : 'none';
+  const box = document.getElementById('imp-errors');
+  box.style.display = 'none'; box.textContent = '';
+  document.getElementById('import-modal').querySelector('.modal-sheet').scrollTop = 0;
+}
+function impShowErrors(errors) {
+  const box = document.getElementById('imp-errors');
+  box.textContent = '';
+  box.appendChild(impEl('div', 'imp-box-title', '❌ Import impossible — ' + errors.length + ' problème' + (errors.length > 1 ? 's' : '')));
+  errors.slice(0, 8).forEach(m => box.appendChild(impEl('div', 'imp-line', '• ' + m)));
+  if (errors.length > 8) box.appendChild(impEl('div', 'imp-line', '… et ' + (errors.length - 8) + ' autre(s).'));
+  box.style.display = '';
+}
+async function pasteImportFromClipboard() {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (!t || !t.trim()) { impShowErrors(['Le presse-papiers est vide.']); return; }
+    document.getElementById('imp-text').value = t;
+    previewImport();
+  } catch (e) {
+    impShowErrors(['Accès au presse-papiers refusé. Appuie longuement dans le champ puis « Coller ».']);
+  }
+}
+
+function previewImport() {
+  const res = parseImportJSON(document.getElementById('imp-text').value);
+  if (!res.ok) { impShowErrors(res.errors); return; }
+  importPending = res.session;
+  const wrap = document.getElementById('imp-preview');
+  wrap.textContent = '';
+  const nSeries = res.session.exercices.reduce((t, e) => t + e.series.length, 0);
+  wrap.appendChild(impEl('div', 'imp-prev-title', res.session.nom));
+  wrap.appendChild(impEl('div', 'imp-prev-sub', res.session.exercices.length + ' exercice' + (res.session.exercices.length > 1 ? 's' : '') + ' · ' + nSeries + ' série' + (nSeries > 1 ? 's' : '') + ' · aucune cochée'));
+
+  if (CS) {
+    const n = CS.exercices ? CS.exercices.length : 0;
+    wrap.appendChild(impEl('div', 'imp-box imp-err imp-inline', '⚠️ Une séance est déjà en cours (' + n + ' exercice' + (n > 1 ? 's' : '') + '). La remplacer par celle-ci te sera demandé avant de continuer.'));
+  }
+  if (res.warnings.length) {
+    const w = impEl('div', 'imp-box imp-warn imp-inline');
+    w.appendChild(impEl('div', 'imp-box-title', 'À vérifier'));
+    res.warnings.slice(0, 8).forEach(m => w.appendChild(impEl('div', 'imp-line', '• ' + m)));
+    if (res.warnings.length > 8) w.appendChild(impEl('div', 'imp-line', '… et ' + (res.warnings.length - 8) + ' autre(s).'));
+    wrap.appendChild(w);
+  }
+  res.session.exercices.forEach(ex => {
+    const card = impEl('div', 'imp-exo');
+    const head = impEl('div', 'imp-exo-head');
+    head.appendChild(impEl('span', 'imp-exo-name', (ex.type === 'cardio' ? '🏃 ' : '') + ex.name));
+    const flags = [];
+    if (res.newNames.includes(ex.name)) flags.push('nouveau');
+    if (ex.phase === 'warmup') flags.push('échauffement');
+    if (ex.phase === 'finisher') flags.push('finisher');
+    if (ex.tag) flags.push(ex.tag);
+    flags.forEach(f => head.appendChild(impEl('span', 'imp-flag', f)));
+    card.appendChild(head);
+    let mode = '';
+    if (ex.type === 'strength') mode = ex.dbMode === 'single' ? ' · kg par haltère (×2)' : (ex.dbMode === 'total' ? ' · poids total' : '');
+    card.appendChild(impEl('div', 'imp-exo-meta', ex.muscle + ' · ' + ex.tool + mode));
+    ex.series.forEach((s, si) => {
+      let line;
+      if (ex.type === 'cardio') line = s.duree + ' min' + (s.vitesse ? ' · ' + s.vitesse + ' km/h' : '') + (s.inclinaison ? ' · ' + s.inclinaison + '%' : '');
+      else if (ex.type === 'bodyweight') line = ex.bwMode === 'duree' ? s.duree + ' sec' : s.reps + ' reps';
+      else {
+        const kg = s.charge === '' ? '— kg' : (ex.dbMode === 'single' ? '2×' + s.charge + ' kg' : s.charge + ' kg' + (ex.dbMode === 'total' ? ' total' : ''));
+        line = s.reps + ' reps × ' + kg;
+      }
+      const row = impEl('div', 'imp-serie');
+      row.appendChild(impEl('span', 'imp-serie-n', String(si + 1)));
+      row.appendChild(impEl('span', '', line));
+      card.appendChild(row);
+    });
+    wrap.appendChild(card);
+  });
+  wrap.appendChild(impEl('div', 'imp-prev-sub', "Rien n'est ajouté à l'historique avant « Enregistrer »."));
+  document.getElementById('imp-confirm').textContent = CS ? 'Remplacer la séance en cours' : 'Ouvrir la séance';
+  impShowStep('preview');
+}
+
+function confirmImport() {
+  if (!importPending) return;
+  if (CS) {
+    const n = CS.exercices ? CS.exercices.length : 0;
+    if (!confirm('Une séance est déjà en cours (' + n + ' exercice' + (n > 1 ? 's' : '') + '). L\'importer va la REMPLACER et son contenu non enregistré sera perdu. Continuer ?')) return;
+  }
+  const imp = importPending;
+  clearInterval(sTI); clearInterval(rTI); rRun = false;
+  const rd = document.getElementById('rest-display'), rb = document.getElementById('rest-btn');
+  if (rd) { rd.textContent = '—'; rd.classList.remove('running'); }
+  if (rb) rb.textContent = 'Démarrer';
+  CS = {
+    id: uuid(), startTime: Date.now(), name: imp.nom, importName: imp.nom,
+    exercices: imp.exercices.map(e => Object.assign({}, e, { id: uuid(), series: e.series.map(s => Object.assign({}, s)) })),
+    duration: 0, photos: [], notes: ''
+  };
+  sPhotos = [];
+  closedBodies.clear();
+  persistCS();
+  closeImportModal();
+  goTo('s-seance');
+  sTI = setInterval(() => { const el = document.getElementById('session-clock'); if (el) { const s = Math.floor((Date.now() - CS.startTime) / 1000); el.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); } }, 1000);
+  renderExos();
 }
 
 // ── BOOT ──
