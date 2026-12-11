@@ -1701,13 +1701,13 @@ function parseImportJSON(text) {
 function impEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
 function openImportModal() {
-  importPending = null;
+  importPending = null; importViaLink = false;
   document.getElementById('imp-text').value = '';
   impShowStep('input');
   document.getElementById('import-modal').classList.add('open');
 }
 function closeImportModal() {
-  importPending = null;
+  importPending = null; importViaLink = false;
   document.getElementById('import-modal').classList.remove('open');
 }
 function closeImportOutside(e) {
@@ -1751,6 +1751,9 @@ function previewImport() {
   wrap.appendChild(impEl('div', 'imp-prev-title', res.session.nom));
   wrap.appendChild(impEl('div', 'imp-prev-sub', res.session.exercices.length + ' exercice' + (res.session.exercices.length > 1 ? 's' : '') + ' · ' + nSeries + ' série' + (nSeries > 1 ? 's' : '') + ' · aucune cochée'));
 
+  if (importViaLink && !impIsStandalone()) {
+    wrap.appendChild(impEl('div', 'imp-box imp-warn imp-inline', "Ouvert depuis un lien dans le navigateur. Si tu utilises l'app installée sur l'écran d'accueil, elle a son propre historique : la séance importée ici sera enregistrée dans le navigateur, pas dans l'app."));
+  }
   if (CS) {
     const n = CS.exercices ? CS.exercices.length : 0;
     wrap.appendChild(impEl('div', 'imp-box imp-err imp-inline', '⚠️ Une séance est déjà en cours (' + n + ' exercice' + (n > 1 ? 's' : '') + '). La remplacer par celle-ci te sera demandé avant de continuer.'));
@@ -1821,6 +1824,54 @@ function confirmImport() {
   renderExos();
 }
 
+// ── IMPORT PAR LIEN (#seance=…) ──
+// Le fragment (#…) ne quitte jamais l'appareil (pas envoyé au serveur). Il est retiré de l'URL
+// dès qu'il est lu, pour qu'un rechargement ne relance pas l'import. Il ne fait qu'ouvrir
+// l'aperçu : rien n'est créé ni remplacé sans clic sur « Ouvrir / Remplacer » (+ confirm si brouillon).
+let importViaLink = false;
+const IMPORT_HASH_KEY = '#seance=';
+
+function impIsStandalone() {
+  return !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+}
+
+// Accepte : JSON encodé en pourcentage (recommandé) ou JSON UTF-8 en base64url.
+function decodeSeancePayload(raw) {
+  let v = raw;
+  try { v = decodeURIComponent(raw); }
+  catch (e) { return { error: 'Lien illisible : encodage % invalide.' }; }
+  v = v.trim();
+  if (!v) return { error: 'Lien vide : aucune séance après #seance=.' };
+  if (v[0] === '{' || v[0] === '`') return { text: v };
+  if (!/^[A-Za-z0-9_\-+\/]+={0,2}$/.test(v)) return { error: 'Lien illisible : ni JSON encodé en %, ni base64.' };
+  try {
+    let b = v.replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    const bin = atob(b);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+  } catch (e) {
+    return { error: 'Lien illisible : base64 invalide (lien tronqué ou mal copié ?).' };
+  }
+}
+
+// À appeler quand l'app est prête (db ouverte, brouillon éventuel restauré) et sur hashchange.
+function handleSeanceFragment() {
+  const h = window.location.hash || '';
+  if (!h.startsWith(IMPORT_HASH_KEY)) return false;
+  const payload = h.slice(IMPORT_HASH_KEY.length);
+  // Retire le fragment AVANT tout traitement : même en cas d'erreur, pas de second import au rechargement
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+  openImportModal();
+  importViaLink = true;
+  const dec = decodeSeancePayload(payload);
+  if (dec.error) { impShowErrors([dec.error]); return true; }
+  document.getElementById('imp-text').value = dec.text;
+  previewImport();
+  return true;
+}
+window.addEventListener('hashchange', () => { if (db) handleSeanceFragment(); });
+
 // ── BOOT ──
 initDB().then(async () => {
   await loadHome();
@@ -1834,6 +1885,8 @@ initDB().then(async () => {
     // Notification discrète
     setTimeout(()=>{ const el=document.getElementById('session-clock'); if(el) el.title='Séance restaurée'; },500);
   }
+  // Import par lien : après la restauration du brouillon, pour que la protection voie CS
+  handleSeanceFragment();
 });
 </script>
 </body>

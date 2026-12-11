@@ -94,6 +94,39 @@ Les nombres peuvent être écrits `22.5` ou `"22,5"`. Les champs inconnus sont i
 Tes exercices personnalisés (ceux créés dans l'app) sont aussi reconnus par leur nom.
 </details>
 
+## Importer par lien
+
+Ouvrir un lien de la forme suivante lance l'aperçu d'import avec la séance déjà chargée :
+
+```
+https://lucaslecomte-conseil.github.io/Application_musculation/#seance=<PAYLOAD>
+```
+
+`<PAYLOAD>` est le **JSON v1** (voir plus haut), encodé de l'une de ces façons :
+
+| Encodage | Détail |
+|---|---|
+| **Pourcentage (recommandé)** | `encodeURIComponent(json)`. Accents et espaces OK. |
+| **Base64url** | JSON en UTF-8, base64 avec `-` et `_` à la place de `+` et `/`, `=` final facultatif. |
+| JSON brut | Toléré (le navigateur encode lui-même les caractères spéciaux). |
+
+Générer un lien (le JSON est dans `seance.json`) :
+
+```bash
+python3 -c "import sys,urllib.parse as u;print('https://lucaslecomte-conseil.github.io/Application_musculation/#seance='+u.quote(open('seance.json',encoding='utf-8').read().strip(),safe=''))"
+```
+
+Comportement :
+
+- Le fragment `#…` n'est **jamais envoyé à un serveur** : il est lu localement.
+- Il est **retiré de l'URL dès qu'il est lu**, même en cas d'erreur : recharger la page ne relance pas l'import.
+- Le lien n'ouvre que l'**aperçu**, avec la même validation que le collage. Rien n'est créé tant que tu ne confirmes pas.
+- Si une séance (brouillon) est déjà en cours, l'aperçu le signale et une confirmation est demandée avant de la remplacer. Annuler la conserve.
+- Lien illisible (encodage invalide, tronqué, JSON invalide, exercice inconnu) : message d'erreur dans la modale, rien n'est créé.
+- Le lien fonctionne aussi quand l'app est déjà ouverte.
+
+**À savoir sur iPhone :** un lien ouvre **Safari**, pas l'app installée sur l'écran d'accueil. Les deux ont chacun leur **propre stockage** : une séance importée dans Safari est enregistrée dans l'historique de Safari, pas dans celui de l'app installée. Dans ce cas, l'aperçu affiche un avertissement. Pour l'app installée, utilise **📥 Importer une séance** (collage du JSON). Les très longs liens peuvent aussi être tronqués par certaines messageries.
+
 ## Mise en ligne
 
 Le fichier `index.html` à la racine est servi tel quel par GitHub Pages. Après une mise à jour : recharger la page (sur iPhone, fermer puis rouvrir Safari / l'app installée).
