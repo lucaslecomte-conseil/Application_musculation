@@ -181,6 +181,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .imp-exo-meta{font-size:11px;color:var(--text3);margin:3px 0 6px}
 .imp-serie{display:flex;gap:10px;font-size:13px;font-family:'DM Mono',monospace;padding:3px 0}
 .imp-serie-n{color:var(--text3);width:16px;flex-shrink:0}
+.inbox-item{background:var(--bg2);border:1px solid var(--accent);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.inbox-item .hero-title{font-size:20px;overflow-wrap:anywhere}
+.inbox-actions{display:flex;gap:8px;margin-top:14px}
+.inbox-actions .btn-ghost{margin-top:0;width:auto;flex:0 0 32%}
 .body-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .body-form-field{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
 .body-form-label{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px}
@@ -207,6 +211,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     <div class="icon-btn" onclick="openStats()">📊</div>
   </div>
   <div class="content">
+    <div id="inbox-card"></div>
     <div class="home-hero" onclick="startNewSession()">
       <div class="hero-label">Aujourd'hui</div>
       <div class="hero-title">Nouvelle séance</div>
@@ -228,6 +233,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
         <div>
           <div class="body-hero-title">Importer une séance</div>
           <div class="body-hero-sub">Coller un JSON (ChatGPT…)</div>
+        </div>
+      </div>
+      <span style="color:var(--text3)">›</span>
+    </div>
+    <div class="body-hero" id="btn-inbox-cfg" role="button" onclick="openInboxCfg()">
+      <div class="body-hero-left">
+        <span class="body-hero-icon">☁️</span>
+        <div>
+          <div class="body-hero-title">Boîte de réception</div>
+          <div class="body-hero-sub" id="inbox-cfg-sub">Non configurée (facultatif)</div>
         </div>
       </div>
       <span style="color:var(--text3)">›</span>
@@ -534,6 +549,27 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     </div>
   </div>
 </div>
+<!-- ═══ MODAL BOÎTE DE RÉCEPTION ═══ -->
+<div class="modal-overlay" id="inbox-modal" onclick="if(event.target===this)closeInboxCfg()">
+  <div class="modal-sheet" style="max-height:92vh" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="inbox-title">Boîte de réception privée</div>
+    <div style="padding:14px 20px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:13px;color:var(--text2);line-height:1.45">Facultatif. Récupère les séances déposées sur ton service privé (Cloudflare) à l'ouverture de l'app. Elles arrivent non cochées, jamais dans l'historique. Le jeton reste sur cet appareil.</div>
+      <div><div class="cardio-lbl" style="margin-bottom:6px">Adresse du service</div>
+        <input class="modal-input" type="url" id="inbox-url" style="margin:0;width:100%" placeholder="https://coach-de-poche-inbox.xxx.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div><div class="cardio-lbl" style="margin-bottom:6px">Jeton de lecture</div>
+        <input class="modal-input" type="password" id="inbox-token" style="margin:0;width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div id="inbox-status" role="status" style="font-size:13px;color:var(--text2)"></div>
+    </div>
+    <div style="padding:0 20px 8px">
+      <button class="btn-primary" onclick="saveInboxCfg()">Enregistrer et tester</button>
+      <button class="btn-ghost" onclick="syncInbox(true)">Vérifier maintenant</button>
+      <button class="btn-ghost" onclick="clearInboxCfg()">Déconnecter</button>
+      <button class="btn-ghost" onclick="closeInboxCfg()">Fermer</button>
+    </div>
+  </div>
+</div>
 <script>
 // ── DB ──
 let db;
@@ -656,6 +692,7 @@ function goTo(id) {
 
 // ── HOME ──
 async function loadHome() {
+  renderInbox();
   document.getElementById('home-date').textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   const sessions = (await dbAll()).sort((a,b)=>b.startTime-a.startTime);
   const list = document.getElementById('history-list');
@@ -1701,13 +1738,13 @@ function parseImportJSON(text) {
 function impEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
 function openImportModal() {
-  importPending = null;
+  importPending = null; importInboxId = null;
   document.getElementById('imp-text').value = '';
   impShowStep('input');
   document.getElementById('import-modal').classList.add('open');
 }
 function closeImportModal() {
-  importPending = null;
+  importPending = null; importInboxId = null;
   document.getElementById('import-modal').classList.remove('open');
 }
 function closeImportOutside(e) {
@@ -1802,7 +1839,7 @@ function confirmImport() {
     const n = CS.exercices ? CS.exercices.length : 0;
     if (!confirm('Une séance est déjà en cours (' + n + ' exercice' + (n > 1 ? 's' : '') + '). L\'importer va la REMPLACER et son contenu non enregistré sera perdu. Continuer ?')) return;
   }
-  const imp = importPending;
+  const imp = importPending, inboxId = importInboxId;
   clearInterval(sTI); clearInterval(rTI); rRun = false;
   const rd = document.getElementById('rest-display'), rb = document.getElementById('rest-btn');
   if (rd) { rd.textContent = '—'; rd.classList.remove('running'); }
@@ -1815,11 +1852,148 @@ function confirmImport() {
   sPhotos = [];
   closedBodies.clear();
   persistCS();
+  if (inboxId) inboxRemove(inboxId); // consommée : retirée de la boîte (déjà marquée « vue »)
   closeImportModal();
   goTo('s-seance');
   sTI = setInterval(() => { const el = document.getElementById('session-clock'); if (el) { const s = Math.floor((Date.now() - CS.startTime) / 1000); el.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); } }, 1000);
   renderExos();
 }
+
+// ── BOÎTE DE RÉCEPTION PRIVÉE (Worker Cloudflare, facultative) ──
+// Récupère les séances déposées (JSON v1) à l'ouverture et au retour au premier plan.
+// Elles arrivent dans une boîte LOCALE (localStorage) : jamais démarrées, jamais dans l'historique.
+// « Voir l'aperçu » réutilise l'import existant (validation, aperçu, confirmation avant de remplacer un brouillon).
+// Le jeton de lecture est saisi dans l'app (localStorage, comme la clé Groq) : jamais dans le code ni le dépôt.
+// Hors connexion ou non configuré : aucune action, l'import manuel reste disponible.
+const INBOX_TTL_MS = 7 * 24 * 3600 * 1000, INBOX_SEEN_MAX = 200, INBOX_MIN_GAP = 20000, INBOX_FETCH_MAX = 30;
+const INBOX_ID_RE = /^\d{4}-\d{2}-\d{2}-[a-f0-9]{12}$/;
+let inboxSyncing = false, inboxLastSync = 0, inboxStatus = '', importInboxId = null;
+
+function lsJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function getInboxCfg() { const c = lsJSON('inbox_cfg', null); return c && typeof c.url === 'string' && typeof c.token === 'string' && c.url && c.token ? c : null; }
+function getInbox() {
+  const now = Date.now(), a = lsJSON('inbox', []);
+  return Array.isArray(a) ? a.filter(x => x && INBOX_ID_RE.test(x.id) && x.seance && typeof x.seance === 'object' && now - (x.receivedAt || 0) < INBOX_TTL_MS) : [];
+}
+const setInbox = a => localStorage.setItem('inbox', JSON.stringify(a));
+const getSeen = () => { const s = lsJSON('inbox_seen', []); return Array.isArray(s) ? s : []; };
+function markSeen(id) { const s = getSeen().filter(x => x !== id); s.push(id); localStorage.setItem('inbox_seen', JSON.stringify(s.slice(-INBOX_SEEN_MAX))); }
+function inboxRemove(id) { setInbox(getInbox().filter(x => x.id !== id)); renderInbox(); }
+
+// https obligatoire (http toléré seulement pour localhost, utile aux tests). Retourne l'origine ou null.
+function inboxBaseURL(raw) {
+  try {
+    const u = new URL(String(raw).trim());
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    if (u.username || u.password) return null;
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return null;
+    return u.origin;
+  } catch (e) { return null; }
+}
+
+async function syncInbox(force) {
+  const cfg = getInboxCfg();
+  if (!cfg || inboxSyncing) return;
+  if (!navigator.onLine) { inboxStatus = 'Hors connexion'; return; }
+  if (!force && Date.now() - inboxLastSync < INBOX_MIN_GAP) return;
+  const base = inboxBaseURL(cfg.url);
+  if (!base) { inboxStatus = 'Adresse invalide'; return; }
+  inboxSyncing = true; inboxLastSync = Date.now();
+  const hdr = { Authorization: 'Bearer ' + cfg.token };
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(base + '/inbox', { headers: hdr, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (r.status === 401) { inboxStatus = 'Jeton refusé (révoqué ou incorrect)'; return; }
+    if (!r.ok) { inboxStatus = 'Service indisponible (' + r.status + ')'; return; }
+    const data = await r.json();
+    const items = Array.isArray(data && data.items) ? data.items.slice(0, INBOX_FETCH_MAX) : [];
+    const have = new Set(getInbox().map(x => x.id)), seen = new Set(getSeen());
+    const inbox = getInbox();
+    let added = 0;
+    for (const it of items) {
+      if (!it || !INBOX_ID_RE.test(it.id) || !it.seance || typeof it.seance !== 'object') continue;
+      if (!have.has(it.id) && !seen.has(it.id)) {
+        inbox.push({ id: it.id, date: typeof it.date === 'string' ? it.date.slice(0, 10) : '', receivedAt: Date.now(), seance: it.seance });
+        markSeen(it.id); have.add(it.id); added++;
+      }
+      // Accusé de réception : supprime la copie serveur (nouvelle ou déjà vue). Échec sans conséquence (déduplication locale).
+      fetch(base + '/inbox/' + it.id, { method: 'DELETE', headers: hdr, credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => {});
+    }
+    if (added) setInbox(inbox);
+    inboxStatus = 'Connectée · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    renderInbox();
+  } catch (e) {
+    inboxStatus = e && e.name === 'AbortError' ? 'Délai dépassé' : 'Hors connexion';
+  } finally {
+    clearTimeout(to); inboxSyncing = false; renderInboxCfgStatus();
+  }
+}
+
+function renderInbox() {
+  const box = document.getElementById('inbox-card');
+  if (!box) return;
+  box.textContent = '';
+  const items = getInbox().sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+  const sub = document.getElementById('inbox-cfg-sub');
+  if (sub) sub.textContent = getInboxCfg() ? (items.length ? items.length + ' séance(s) en attente' : 'Connectée · aucune séance en attente') : 'Non configurée (facultatif)';
+  items.forEach(it => {
+    const nom = typeof it.seance.nom === 'string' && it.seance.nom.trim() ? it.seance.nom.trim().slice(0, 80) : 'Séance';
+    const n = Array.isArray(it.seance.exercices) ? it.seance.exercices.length : 0;
+    const card = impEl('div', 'inbox-item');
+    card.appendChild(impEl('div', 'hero-label', '📬 Séance prête'));
+    card.appendChild(impEl('div', 'hero-title', nom));
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? fmtDate(new Date(it.date + 'T12:00:00').getTime()) : '';
+    card.appendChild(impEl('div', 'hero-sub', (d ? d + ' · ' : '') + n + ' exercice' + (n > 1 ? 's' : '') + " · pas encore démarrée"));
+    const row = impEl('div', 'inbox-actions');
+    const see = impEl('button', 'btn-primary', "Voir l'aperçu"); see.type = 'button'; see.addEventListener('click', () => openInboxItem(it.id));
+    const ign = impEl('button', 'btn-ghost', 'Ignorer'); ign.type = 'button';
+    ign.addEventListener('click', () => { if (confirm('Ignorer cette séance ? Elle sera supprimée de cet appareil.')) inboxRemove(it.id); });
+    row.appendChild(see); row.appendChild(ign); card.appendChild(row);
+    box.appendChild(card);
+  });
+}
+
+function openInboxItem(id) {
+  const it = getInbox().find(x => x.id === id);
+  if (!it) return;
+  openImportModal();
+  importInboxId = id;
+  document.getElementById('imp-text').value = JSON.stringify(it.seance);
+  previewImport(); // même validation / aperçu / protection du brouillon que l'import manuel
+}
+
+// ── Réglages ──
+function renderInboxCfgStatus() { const el = document.getElementById('inbox-status'); if (el) el.textContent = inboxStatus || (getInboxCfg() ? 'Configurée' : 'Non configurée'); }
+function openInboxCfg() {
+  const c = getInboxCfg() || {};
+  document.getElementById('inbox-url').value = c.url || '';
+  document.getElementById('inbox-token').value = '';
+  document.getElementById('inbox-token').placeholder = c.token ? '•••••• (enregistré — laisser vide pour le conserver)' : 'Jeton de lecture';
+  renderInboxCfgStatus();
+  document.getElementById('inbox-modal').classList.add('open');
+}
+function closeInboxCfg() { document.getElementById('inbox-modal').classList.remove('open'); }
+async function saveInboxCfg() {
+  const url = document.getElementById('inbox-url').value.trim();
+  const old = getInboxCfg();
+  const token = document.getElementById('inbox-token').value.trim() || (old ? old.token : '');
+  const st = document.getElementById('inbox-status');
+  if (!inboxBaseURL(url)) { st.textContent = 'Adresse invalide : https://…workers.dev attendu.'; return; }
+  if (token.length < 24 || /\s/.test(token)) { st.textContent = 'Jeton trop court ou invalide (24 caractères minimum, sans espace).'; return; }
+  localStorage.setItem('inbox_cfg', JSON.stringify({ url: inboxBaseURL(url), token }));
+  document.getElementById('inbox-token').value = '';
+  st.textContent = 'Test en cours…';
+  await syncInbox(true);
+  renderInbox();
+}
+function clearInboxCfg() {
+  if (!confirm('Déconnecter la boîte de réception ? Les séances déjà reçues restent sur cet appareil.')) return;
+  localStorage.removeItem('inbox_cfg'); inboxStatus = ''; closeInboxCfg(); renderInbox();
+}
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) syncInbox(false); });
+window.addEventListener('online', () => { if (db) syncInbox(true); });
+window.addEventListener('pageshow', e => { if (e.persisted && db) syncInbox(false); });
 
 // ── BOOT ──
 initDB().then(async () => {
@@ -1834,6 +2008,7 @@ initDB().then(async () => {
     // Notification discrète
     setTimeout(()=>{ const el=document.getElementById('session-clock'); if(el) el.title='Séance restaurée'; },500);
   }
+  syncInbox(true); // boîte de réception privée (no-op si non configurée / hors connexion)
 });
 </script>
 </body>
