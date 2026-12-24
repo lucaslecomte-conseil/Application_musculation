@@ -99,6 +99,7 @@ Usage prévu : ~1–3 écritures/jour et quelques lectures à chaque ouverture d
 - **Révoquer** : changer la valeur du secret dans Cloudflare → l'ancien jeton cesse de fonctionner immédiatement.
 - **Rotation sans coupure** : mettre `ancien,nouveau` (séparés par une virgule) dans le secret, mettre à jour l'appareil, puis retirer l'ancien.
 - **Dans l'app** : « Supprimer la copie cloud » (DELETE), « Effacer mes données locales » (mesures, baseline, ressenti), « Déconnecter » (retire le jeton **et** les données locales).
+- **Effacement local seul ≠ effacement total** : il ne supprime pas la copie cloud et une synchro ultérieure peut la recharger. Pour tout effacer : supprimer la copie cloud, puis effacer en local, puis déconnecter (et couper l'automatisation du Raccourci). Une réponse en vol pendant une déconnexion, un effacement ou un changement de configuration est ignorée par l'app.
 - **Expiration** : sans nouveau dépôt, l'agrégat disparaît tout seul au bout de 48 h.
 
 ## Tests

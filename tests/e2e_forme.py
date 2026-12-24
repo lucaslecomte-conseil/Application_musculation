@@ -61,7 +61,7 @@ with sync_playwright() as p:
     def load(pg):
         pg.goto(APP); pg.wait_for_function('typeof db !== "undefined" && db'); pg.wait_for_timeout(700)
     def mt(pg, label): pg.locator('#forme-modal').get_by_role('button', name=label, exact=True).tap()
-    def sync(pg): pg.evaluate('formeLastSync=0; syncForme(true)'); pg.wait_for_timeout(900)
+    def sync(pg): pg.evaluate('(()=>{ formeLastSync=0; syncForme(true); })()'); pg.wait_for_timeout(900)
     def ls(pg, k, v): pg.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))', [k, v])
     card = lambda pg: pg.inner_text('#forme-card') if pg.locator('#forme-card .forme-card').count() else ''
     hist = lambda pg: pg.evaluate('async()=>(await dbAll()).map(s=>s.name)')
@@ -189,7 +189,7 @@ with sync_playwright() as p:
 
     # ── 9. réseau absent : l'app ne casse pas, la dernière donnée reste affichée
     sync(pg); before = card(pg)
-    ctx.set_offline(True); pg.evaluate('formeLastSync=0; syncForme(true)'); pg.wait_for_timeout(1500)
+    ctx.set_offline(True); pg.evaluate('(()=>{ formeLastSync=0; syncForme(true); })()'); pg.wait_for_timeout(1500)
     check('réseau absent : statut « Hors connexion », carte conservée, aucune erreur JS', pg.evaluate('formeStatus') == 'Hors connexion' and card(pg) == before and not errors, pg.evaluate('formeStatus'))
     ctx.set_offline(False)
 
@@ -207,6 +207,53 @@ with sync_playwright() as p:
         if r['ok'] != exp_ok or (not exp_ok and c['code'] not in r['errors']): bad_cases.append((c['name'], r))
     check(f'vecteurs partagés ({len(v["cases"])} cas) : l\'app valide comme le Worker', not bad_cases, str(bad_cases))
 
+    # ── 10b. réponse tardive après déconnexion / effacement / changement de config : jamais de repeuplement
+    held = []
+    def hold(route):
+        if route.request.method == 'GET': held.append(route)
+        else: route.continue_()
+    def release(i=0):
+        held.pop(i).continue_(); pg.wait_for_timeout(900)
+    KEYS = ['forme_latest', 'forme_hist', 'forme_felt']
+    nokeys = lambda ks: all(pg.evaluate(f'localStorage.getItem("{k}")') is None for k in ks)
+    def start_delayed():
+        reset(); deposit(); pg.evaluate('([u,t])=>localStorage.setItem("forme_cfg",JSON.stringify({url:u,token:t}))', [W, RT])
+        for k in KEYS: pg.evaluate(f'localStorage.removeItem("{k}")')
+        pg.evaluate('renderForme()'); held.clear()
+        pg.evaluate('(()=>{ formeLastSync=0; syncForme(true); })()')
+        for _ in range(40):
+            if held: break
+            pg.wait_for_timeout(100)
+        return bool(held)
+    pg.route('**/forme', hold)
+    check('réponse retardée : requête bien retenue', start_delayed())
+    pg.evaluate('clearFormeCfg()'); release()
+    check('déconnexion pendant la réponse : rien n\'est réécrit (mesures, baseline, jeton), carte masquée',
+          nokeys(KEYS + ['forme_cfg']) and card(pg) == '' and 'Données reçues' not in pg.evaluate('formeStatus'), pg.evaluate('formeStatus'))
+    check('synchro suivante possible après reconnexion (verrou libéré)', pg.evaluate('formeSyncing') is False)
+    check('start_delayed : effacement local', start_delayed())
+    pg.evaluate('clearFormeLocal()'); release()
+    check('effacement local pendant la réponse : mesures/baseline non repeuplées', nokeys(KEYS))
+    pg.evaluate('(()=>{ formeLastSync=0; syncForme(true); })()')
+    for _ in range(40):
+        if held: break
+        pg.wait_for_timeout(100)
+    release()
+    check('(documenté) une synchro ultérieure recharge la copie cloud tant qu\'elle existe', pg.evaluate('localStorage.getItem("forme_latest")') is not None)
+    check('start_delayed : changement de config', start_delayed())
+    pg.evaluate('closeFormeCfg(); openFormeCfg()'); pg.fill('#forme-url', W); pg.fill('#forme-token', RT); mt(pg, 'Enregistrer et tester')
+    for _ in range(40):
+        if len(held) >= 2: break
+        pg.wait_for_timeout(100)
+    check('changement de config : ancienne requête + nouvelle requête retenues', len(held) == 2, len(held))
+    release(0)
+    check('ancienne réponse (ancienne config) ignorée', nokeys(['forme_latest', 'forme_hist']))
+    release(0)
+    check('réponse de la nouvelle config appliquée', pg.evaluate('localStorage.getItem("forme_latest")') is not None and 'Connectée' in pg.evaluate('formeStatus'), pg.evaluate('formeStatus'))
+    check('aucune mesure ni jeton dans le statut d\'erreur', not any(x in pg.evaluate('formeStatus') for x in ['437', '47.3', RT]))
+    pg.unroute('**/forme', hold); pg.evaluate('closeFormeCfg()')
+    check('aucune erreur JS pendant ces scénarios', not errors, errors)
+
     # ── 11. effacement, purge cloud, déconnexion
     reset(); deposit(); sync(pg)
     check('historique local alimenté (baseline)', pg.evaluate('getFormeHist().some(x=>x.d===%r)' % today))
@@ -217,7 +264,7 @@ with sync_playwright() as p:
     deposit(); sync(pg)
     mt(pg, 'Déconnecter'); pg.wait_for_timeout(300)
     check('déconnexion : jeton + toutes les données locales supprimés, carte masquée', all(pg.evaluate(f'localStorage.getItem("{k}")') is None for k in ['forme_cfg', 'forme_latest', 'forme_hist', 'forme_felt']) and card(pg) == '')
-    n_reqs = len(reqs); pg.evaluate('formeLastSync=0; syncForme(true)'); pg.wait_for_timeout(500)
+    n_reqs = len(reqs); pg.evaluate('(()=>{ formeLastSync=0; syncForme(true); })()'); pg.wait_for_timeout(500)
     check('après déconnexion : plus aucun appel réseau', len(reqs) == n_reqs)
 
     # ── 12. confidentialité : méthodes, URL, journaux, données non liées

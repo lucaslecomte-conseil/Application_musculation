@@ -2055,6 +2055,10 @@ const FORME_BASE_DAYS = 14, FORME_BASE_MIN = 7, FORME_HIST_MAX = 30, FORME_MIN_G
 const FORME_KEYS = ['type', 'version', 'source', 'date', 'captured_at', 'sleep_minutes', 'hrv_sdnn_ms', 'hrv_count', 'resting_hr_bpm', 'resting_hr_date'];
 const FORME_DATE_RE = /^\d{4}-\d{2}-\d{2}$/, FORME_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
 let formeSyncing = false, formeLastSync = 0, formeStatus = '';
+// Génération de configuration : toute déconnexion / effacement local / changement de config l'incrémente et annule le fetch en cours.
+// Une réponse tardive n'est appliquée que si la génération ET la configuration (adresse + jeton) sont inchangées.
+let formeGen = 0, formeCtl = null;
+function formeInvalidate() { formeGen++; if (formeCtl) { try { formeCtl.abort(); } catch (e) {} formeCtl = null; } formeSyncing = false; }
 
 const formeParisDate = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const formeValidDate = s => { if (typeof s !== 'string' || !FORME_DATE_RE.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
@@ -2169,20 +2173,24 @@ async function syncForme(force) {
   const base = inboxBaseURL(cfg.url);
   if (!base) { formeStatus = 'Adresse invalide'; return; }
   formeSyncing = true; formeLastSync = Date.now();
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  const gen = formeGen, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  formeCtl = ctl;
+  const current = () => { const c = getFormeCfg(); return gen === formeGen && !!c && c.url === cfg.url && c.token === cfg.token; };
   try {
     const r = await fetch(base + '/forme', { headers: { Authorization: 'Bearer ' + cfg.token }, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (!current()) return; // déconnecté / config changée / données effacées entre-temps : réponse ignorée
     if (r.status === 401) { formeStatus = 'Jeton refusé (révoqué ou incorrect)'; return; }
     if (!r.ok) { formeStatus = 'Service indisponible (' + r.status + ')'; return; }
     const data = await r.json();
+    if (!current()) return;
     if (data && data.latest) {
       const v = formeValidate(data.latest, Date.now());
       if (!v.ok) formeStatus = 'Donnée reçue refusée (format invalide)';
       else { localStorage.setItem('forme_latest', JSON.stringify(v.value)); formeStoreHist(v.value); formeStatus = 'Connectée · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
     } else formeStatus = 'Connectée · aucune donnée récente';
     renderForme();
-  } catch (e) { formeStatus = e && e.name === 'AbortError' ? 'Délai dépassé' : 'Hors connexion'; }
-  finally { clearTimeout(to); formeSyncing = false; renderFormeCfgStatus(); }
+  } catch (e) { if (current()) formeStatus = e && e.name === 'AbortError' ? 'Délai dépassé' : 'Hors connexion'; }
+  finally { clearTimeout(to); if (gen === formeGen) { formeSyncing = false; formeCtl = null; } renderFormeCfgStatus(); }
 }
 
 function formeSetFelt(k, v) {
@@ -2246,12 +2254,14 @@ async function saveFormeCfg() {
   const st = document.getElementById('forme-status');
   if (!inboxBaseURL(url)) { st.textContent = 'Adresse invalide : https://…workers.dev attendu.'; return; }
   if (token.length < 24 || /\s/.test(token)) { st.textContent = 'Jeton trop court ou invalide (24 caractères minimum, sans espace).'; return; }
+  formeInvalidate(); // nouvelle configuration : toute requête en cours (ancienne config) est annulée et ignorée
   localStorage.setItem('forme_cfg', JSON.stringify({ url: inboxBaseURL(url), token }));
   document.getElementById('forme-token').value = ''; st.textContent = 'Test en cours…';
   await syncForme(true); renderForme();
 }
 function clearFormeLocal() {
-  if (!confirm('Effacer sur cet appareil les mesures, la baseline et le ressenti de l\'état de forme ?')) return;
+  if (!confirm('Effacer sur cet appareil les mesures, la baseline et le ressenti de l\'état de forme ? La copie cloud (48 h max) n\'est pas supprimée : une prochaine actualisation peut la recharger. Pour tout effacer : « Supprimer la copie cloud » puis « Déconnecter ».')) return;
+  formeInvalidate();
   ['forme_latest', 'forme_hist', 'forme_felt'].forEach(k => localStorage.removeItem(k)); formeStatus = 'Données locales effacées'; renderForme(); renderFormeCfgStatus();
 }
 async function purgeFormeCloud() {
@@ -2262,7 +2272,8 @@ async function purgeFormeCloud() {
   renderFormeCfgStatus();
 }
 function clearFormeCfg() {
-  if (!confirm('Déconnecter l\'état de forme ? Le jeton sera retiré ; tes données locales aussi.')) return;
+  if (!confirm('Déconnecter l\'état de forme ? Le jeton sera retiré ; tes données locales aussi. La copie cloud (48 h max) n\'est pas supprimée : utilise d\'abord « Supprimer la copie cloud » si tu veux tout effacer.')) return;
+  formeInvalidate();
   ['forme_cfg', 'forme_latest', 'forme_hist', 'forme_felt'].forEach(k => localStorage.removeItem(k)); formeStatus = ''; closeFormeCfg(); renderForme();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) { syncForme(false); renderForme(); } });

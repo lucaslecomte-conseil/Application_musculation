@@ -87,6 +87,15 @@ Raccourcis → **Automatisation → + → Sommeil → Réveil** (*Se réveiller*
 
 Ajoute le même raccourci à l'écran d'accueil (ou en widget). Après avoir **déverrouillé** l'iPhone, lance-le : il renvoie l'agrégat du jour ; le Worker accepte un dépôt plus récent le même jour et remplace l'ancien.
 
+## Effacer ses données : local, cloud, déconnexion
+
+Dans l'app (Accueil → « État de forme ») :
+- **Effacer mes données locales** supprime sur l'iPhone les mesures, la baseline et le ressenti, mais **pas la copie cloud** (48 h maximum) : tant que la passerelle est connectée et que cette copie existe, **une actualisation ultérieure peut la recharger**.
+- **Supprimer la copie cloud** efface l'agrégat stocké sur ta passerelle (la copie locale est conservée).
+- **Déconnecter** retire le jeton et les données locales, mais ne supprime pas la copie cloud, qui expire seule au bout de 48 h.
+- **Effacement total** : « Supprimer la copie cloud » → « Effacer mes données locales » → « Déconnecter » (dans cet ordre). Si un dépôt a lieu ensuite (le Raccourci reste actif), une nouvelle copie apparaîtra : désactive aussi l'automatisation.
+- Une réponse du réseau encore en route au moment de la déconnexion, de l'effacement ou d'un changement de configuration est **ignorée** : elle ne repeuple pas les données.
+
 ## Sécurité du jeton d'écriture
 
 - Il est **lisible dans le Raccourci** : **ne partage jamais** ce raccourci (lien iCloud, AirDrop, export).
