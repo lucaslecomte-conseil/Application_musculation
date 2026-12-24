@@ -98,6 +98,15 @@ Tes exercices personnalisés (ceux créés dans l'app) sont aussi reconnus par l
 
 Un assistant autorisé peut déposer la séance du jour sur un petit service privé (Cloudflare Worker + KV, plan gratuit) ; l'app l'affiche en **« 📬 Séance prête »** à l'ouverture, **non cochée**, sans la démarrer ni toucher à l'historique ni à un brouillon. Activation, sécurité, coûts et mode de dépôt : voir [`worker/README.md`](worker/README.md). Sans configuration, l'app n'effectue aucune requête réseau supplémentaire.
 
+## État de forme Apple Santé (facultatif)
+
+Bloc « 💓 État de forme » sur l'accueil : sommeil réellement dormi, VFC (SDNN) et fréquence cardiaque au repos de la nuit, lus depuis Apple Santé par un **Raccourci iPhone** et transmis via une **passerelle privée séparée** (Worker + KV Cloudflare, 48 h, aucun historique cloud).
+
+- **Aucun diagnostic, aucun score médical.** Trois états : *Normal*, *Prudence*, *Indisponible*. Ton **ressenti** (fatigue, sommeil perçu, courbatures, douleur — facultatif, local) et la **douleur priment** sur les mesures. Une mesure isolée ne déclenche rien ; aucune hausse de charge n'est jamais suggérée.
+- Les comparaisons se font **uniquement à ta baseline** (14 jours, 7 observations valides minimum), calculée sur le téléphone, effaçable.
+- La suggestion (charge / séries / repos) est un **texte** : elle ne modifie, ne démarre ni ne coche aucune séance et ne touche pas à l'historique. Données absentes → la séance préparée la veille reste telle quelle.
+- Guide Raccourci : [`docs/apple-sante-raccourci.md`](docs/apple-sante-raccourci.md) · Passerelle, JSON v1, création du Worker/KV, coûts : [`forme/README.md`](forme/README.md).
+
 ## Mise en ligne
 
 Le fichier `index.html` à la racine est servi tel quel par GitHub Pages. Après une mise à jour : recharger la page (sur iPhone, fermer puis rouvrir Safari / l'app installée).

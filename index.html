@@ -185,6 +185,21 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
 .inbox-item .hero-title{font-size:20px;overflow-wrap:anywhere}
 .inbox-actions{display:flex;gap:8px;margin-top:14px}
 .inbox-actions .btn-ghost{margin-top:0;width:auto;flex:0 0 32%}
+.forme-card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.forme-prudence{border-color:#e0a030}.forme-normal{border-color:var(--accent)}
+.forme-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.forme-head .hero-label{margin-bottom:0}
+.forme-chip{font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--bg3);color:var(--text2);border:1px solid var(--border2)}
+.forme-prudence .forme-chip{color:#e0a030;border-color:#e0a030}.forme-normal .forme-chip{color:var(--accent);border-color:var(--accent)}
+.forme-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.forme-cell{background:var(--bg3);border-radius:var(--radius-sm);padding:10px 6px;text-align:center}
+.forme-val{font-family:'DM Mono',monospace;font-size:15px}.forme-lab{font-size:10px;color:var(--text3);margin-top:3px;text-transform:uppercase;letter-spacing:.04em}
+.forme-meta{font-size:12px;color:var(--text3);line-height:1.45;margin-top:6px}
+.forme-felt{margin-top:12px}.forme-row{margin-bottom:8px}.forme-rlab{font-size:11px;color:var(--text3);margin-bottom:4px}
+.forme-opts{display:flex;gap:6px}
+.forme-opt{flex:1;font-size:13px;padding:9px 4px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-family:'DM Sans',sans-serif;min-height:40px}
+.forme-opt.on{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.forme-sugg{font-size:14px;line-height:1.5;margin-top:12px;padding:12px;background:var(--bg3);border-radius:var(--radius-sm)}
 .body-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .body-form-field{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
 .body-form-label{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px}
@@ -212,6 +227,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
   </div>
   <div class="content">
     <div id="inbox-card"></div>
+    <div id="forme-card"></div>
     <div class="home-hero" onclick="startNewSession()">
       <div class="hero-label">Aujourd'hui</div>
       <div class="hero-title">Nouvelle séance</div>
@@ -243,6 +259,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
         <div>
           <div class="body-hero-title">Boîte de réception</div>
           <div class="body-hero-sub" id="inbox-cfg-sub">Non configurée (facultatif)</div>
+        </div>
+      </div>
+      <span style="color:var(--text3)">›</span>
+    </div>
+    <div class="body-hero" id="btn-forme-cfg" role="button" onclick="openFormeCfg()">
+      <div class="body-hero-left">
+        <span class="body-hero-icon">💓</span>
+        <div>
+          <div class="body-hero-title">État de forme</div>
+          <div class="body-hero-sub" id="forme-cfg-sub">Non configuré (facultatif)</div>
         </div>
       </div>
       <span style="color:var(--text3)">›</span>
@@ -570,6 +596,29 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);ove
     </div>
   </div>
 </div>
+<!-- ═══ MODAL ÉTAT DE FORME ═══ -->
+<div class="modal-overlay" id="forme-modal" onclick="if(event.target===this)closeFormeCfg()">
+  <div class="modal-sheet" style="max-height:92vh" role="dialog" aria-modal="true" aria-labelledby="forme-title">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="forme-title">État de forme (Apple Santé)</div>
+    <div style="padding:14px 20px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:13px;color:var(--text2);line-height:1.45">Facultatif. Lit le dernier résumé (sommeil, VFC, FC repos) déposé par ton Raccourci iPhone sur ta passerelle privée. Calcul sur cet appareil, indicatif et non médical. Le jeton de lecture reste ici.</div>
+      <div><div class="cardio-lbl" style="margin-bottom:6px">Adresse de la passerelle</div>
+        <input class="modal-input" type="url" id="forme-url" style="margin:0;width:100%" placeholder="https://coach-de-poche-forme.xxx.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div><div class="cardio-lbl" style="margin-bottom:6px">Jeton de lecture « forme »</div>
+        <input class="modal-input" type="password" id="forme-token" style="margin:0;width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div id="forme-status" role="status" style="font-size:13px;color:var(--text2)"></div>
+    </div>
+    <div style="padding:0 20px 8px">
+      <button class="btn-primary" onclick="saveFormeCfg()">Enregistrer et tester</button>
+      <button class="btn-ghost" onclick="syncForme(true)">Actualiser</button>
+      <button class="btn-ghost" onclick="clearFormeLocal()">Effacer mes données locales</button>
+      <button class="btn-ghost" onclick="purgeFormeCloud()">Supprimer la copie cloud</button>
+      <button class="btn-ghost" onclick="clearFormeCfg()">Déconnecter</button>
+      <button class="btn-ghost" onclick="closeFormeCfg()">Fermer</button>
+    </div>
+  </div>
+</div>
 <script>
 // ── DB ──
 let db;
@@ -693,6 +742,7 @@ function goTo(id) {
 // ── HOME ──
 async function loadHome() {
   renderInbox();
+  renderForme();
   document.getElementById('home-date').textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   const sessions = (await dbAll()).sort((a,b)=>b.startTime-a.startTime);
   const list = document.getElementById('history-list');
@@ -1878,7 +1928,7 @@ function getInbox() {
 const setInbox = a => localStorage.setItem('inbox', JSON.stringify(a));
 const getSeen = () => { const s = lsJSON('inbox_seen', []); return Array.isArray(s) ? s : []; };
 function markSeen(id) { const s = getSeen().filter(x => x !== id); s.push(id); localStorage.setItem('inbox_seen', JSON.stringify(s.slice(-INBOX_SEEN_MAX))); }
-function inboxRemove(id) { setInbox(getInbox().filter(x => x.id !== id)); renderInbox(); }
+function inboxRemove(id) { setInbox(getInbox().filter(x => x.id !== id)); renderInbox(); if (typeof renderForme === 'function') renderForme(); }
 
 // https obligatoire (http toléré seulement pour localhost, utile aux tests). Retourne l'origine ou null.
 function inboxBaseURL(raw) {
@@ -1995,6 +2045,241 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => { if (db) syncInbox(true); });
 window.addEventListener('pageshow', e => { if (e.persisted && db) syncInbox(false); });
 
+// ── ÉTAT DE FORME (Apple Santé → passerelle privée → PWA, facultatif) ──
+// Lecture SEULE d'un agrégat quotidien (sommeil, VFC SDNN, FC repos) déposé par un Raccourci iPhone.
+// Tout est calculé ICI : baseline personnelle (14 j, 7 observations valides min), état, suggestion.
+// Jamais de diagnostic ni de score médical. Le ressenti et la douleur priment. Aucune hausse de charge n'est jamais suggérée.
+// La suggestion est un TEXTE : elle ne modifie, ne démarre ni ne coche aucune séance et ne touche pas à l'historique.
+// Données locales : localStorage (forme_cfg jeton de lecture, forme_latest, forme_hist ≤ 30 jours, forme_felt du jour). Effaçables.
+const FORME_BASE_DAYS = 14, FORME_BASE_MIN = 7, FORME_HIST_MAX = 30, FORME_MIN_GAP = 20000, FORME_HRV_MIN_N = 3;
+const FORME_KEYS = ['type', 'version', 'source', 'date', 'captured_at', 'sleep_minutes', 'hrv_sdnn_ms', 'hrv_count', 'resting_hr_bpm', 'resting_hr_date'];
+const FORME_DATE_RE = /^\d{4}-\d{2}-\d{2}$/, FORME_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+let formeSyncing = false, formeLastSync = 0, formeStatus = '';
+// Génération de configuration : toute déconnexion / effacement local / changement de config l'incrémente et annule le fetch en cours.
+// Une réponse tardive n'est appliquée que si la génération ET la configuration (adresse + jeton) sont inchangées.
+let formeGen = 0, formeCtl = null;
+function formeInvalidate() { formeGen++; if (formeCtl) { try { formeCtl.abort(); } catch (e) {} formeCtl = null; } formeSyncing = false; }
+
+const formeParisDate = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const formeValidDate = s => { if (typeof s !== 'string' || !FORME_DATE_RE.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
+const formeDayGap = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+// Même règles que le Worker (revalidation côté app). Ne rejette PAS un agrégat « ancien » : la fraîcheur est affichée à part.
+function formeValidate(o, now) {
+  const e = [], isN = v => typeof v === 'number' && Number.isFinite(v), isI = v => isN(v) && Number.isInteger(v), ab = v => v === undefined || v === null;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, errors: ['corps_objet'] };
+  for (const k of Object.keys(o)) if (!FORME_KEYS.includes(k)) e.push('champ_inconnu');
+  if (o.type !== 'etat_forme') e.push('type'); if (o.version !== 1) e.push('version'); if (o.source !== 'apple_health') e.push('source');
+  let cm = NaN;
+  if (typeof o.captured_at !== 'string' || !FORME_ISO_RE.test(o.captured_at) || isNaN(cm = Date.parse(o.captured_at))) { e.push('captured_at_format'); cm = NaN; }
+  else if (cm > now + 600000) e.push('captured_at_futur');
+  if (!formeValidDate(o.date)) e.push('date_format'); else if (!isNaN(cm) && o.date !== formeParisDate(cm)) e.push('date_incoherente');
+  if (!ab(o.sleep_minutes) && (!isI(o.sleep_minutes) || o.sleep_minutes < 30 || o.sleep_minutes > 960)) e.push('sleep_minutes');
+  const hH = !ab(o.hrv_sdnn_ms), hC = !ab(o.hrv_count), hR = !ab(o.resting_hr_bpm), hD = !ab(o.resting_hr_date);
+  if (hH && (!isN(o.hrv_sdnn_ms) || o.hrv_sdnn_ms < 5 || o.hrv_sdnn_ms > 250)) e.push('hrv_sdnn_ms');
+  if (hC && (!isI(o.hrv_count) || o.hrv_count < 1 || o.hrv_count > 500)) e.push('hrv_count');
+  if (hH !== hC) e.push('hrv_paire');
+  if (hR && (!isN(o.resting_hr_bpm) || o.resting_hr_bpm < 30 || o.resting_hr_bpm > 120)) e.push('resting_hr_bpm');
+  if (hD) { if (!formeValidDate(o.resting_hr_date)) e.push('resting_hr_date'); else if (formeValidDate(o.date)) { const g = formeDayGap(o.resting_hr_date, o.date); if (g < 0 || g > 7) e.push('resting_hr_date_plage'); } }
+  if (hR !== hD) e.push('resting_hr_paire');
+  if (!e.length && ab(o.sleep_minutes) && !hH && !hR) e.push('aucune_mesure');
+  if (e.length) return { ok: false, errors: [...new Set(e)] };
+  return { ok: true, errors: [], value: { type: 'etat_forme', version: 1, source: 'apple_health', date: o.date, captured_at: o.captured_at, sleep_minutes: ab(o.sleep_minutes) ? null : o.sleep_minutes,
+    hrv_sdnn_ms: hH ? o.hrv_sdnn_ms : null, hrv_count: hC ? o.hrv_count : null, resting_hr_bpm: hR ? o.resting_hr_bpm : null, resting_hr_date: hD ? o.resting_hr_date : null } };
+}
+
+const getFormeCfg = () => { const c = lsJSON('forme_cfg', null); return c && typeof c.url === 'string' && typeof c.token === 'string' && c.url && c.token ? c : null; };
+const getFormeHist = () => { const a = lsJSON('forme_hist', []); return Array.isArray(a) ? a.filter(x => x && formeValidDate(x.d)) : []; };
+function getFormeFelt(today) { const f = lsJSON('forme_felt', null); return f && f.date === today ? f : null; }
+function formeStoreHist(v) {
+  const h = getFormeHist().filter(x => x.d !== v.date);
+  h.push({ d: v.date, s: v.sleep_minutes, h: v.hrv_sdnn_ms, c: v.hrv_count, r: v.resting_hr_bpm, rd: v.resting_hr_date });
+  h.sort((a, b) => a.d.localeCompare(b.d));
+  localStorage.setItem('forme_hist', JSON.stringify(h.slice(-FORME_HIST_MAX)));
+}
+const formeMedian = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// Baseline personnelle : journées valides des 14 jours précédents (aujourd'hui exclu). < 7 observations valides → pas de comparaison.
+function formeBaseline(hist, today) {
+  const win = hist.filter(x => { const g = formeDayGap(x.d, today); return g >= 1 && g <= FORME_BASE_DAYS; });
+  const pick = (f) => win.map(f).filter(v => v !== null);
+  const hrv = pick(x => (typeof x.h === 'number' && x.c >= FORME_HRV_MIN_N) ? x.h : null);
+  const rhr = pick(x => typeof x.r === 'number' ? x.r : null);
+  const slp = pick(x => typeof x.s === 'number' ? x.s : null);
+  const mk = a => ({ n: a.length, ok: a.length >= FORME_BASE_MIN, med: a.length ? formeMedian(a) : null });
+  return { hrv: mk(hrv), rhr: mk(rhr), sleep: mk(slp) };
+}
+
+// Pure : { state:'normal'|'prudence'|'indisponible', pain:0..2, signals:[…], notes:[…], fresh:bool }
+function formeEval(latest, hist, felt, today) {
+  const out = { state: 'indisponible', pain: 0, objSignals: [], feltSignals: [], notes: [], fresh: false, base: formeBaseline(hist, today) };
+  const fresh = !!latest && latest.date === today;
+  out.fresh = fresh;
+  if (latest && !fresh) out.notes.push('Donnée du ' + latest.date + ' : périmée, ignorée pour l\'état du jour.');
+  if (fresh) {
+    if (typeof latest.sleep_minutes === 'number' && latest.sleep_minutes < 360) out.objSignals.push('sommeil court');
+    if (typeof latest.hrv_sdnn_ms === 'number') {
+      if (latest.hrv_count < FORME_HRV_MIN_N) out.notes.push('VFC : trop peu d\'échantillons (' + latest.hrv_count + '), non utilisée.');
+      else if (!out.base.hrv.ok) out.notes.push('VFC : baseline en construction (' + out.base.hrv.n + '/' + FORME_BASE_MIN + '), pas de comparaison.');
+      else if (latest.hrv_sdnn_ms < 0.85 * out.base.hrv.med) out.objSignals.push('VFC basse vs ta baseline');
+    }
+    if (typeof latest.resting_hr_bpm === 'number') {
+      if (!out.base.rhr.ok) out.notes.push('FC repos : baseline en construction (' + out.base.rhr.n + '/' + FORME_BASE_MIN + '), pas de comparaison.');
+      else if (latest.resting_hr_bpm >= out.base.rhr.med + 5) out.objSignals.push('FC repos haute vs ta baseline');
+    }
+  }
+  if (felt) {
+    out.pain = felt.douleur | 0;
+    if (felt.fatigue === 2) out.feltSignals.push('fatigue forte');
+    if (felt.sommeil === 2) out.feltSignals.push('sommeil perçu mauvais');
+    if (felt.courb === 2) out.feltSignals.push('courbatures fortes');
+  }
+  const haveObj = fresh && (latest.sleep_minutes !== null || latest.hrv_sdnn_ms !== null || latest.resting_hr_bpm !== null);
+  const feltAllGood = !!felt && felt.fatigue === 0 && felt.sommeil === 0 && felt.courb === 0 && felt.douleur === 0;
+  if (!haveObj && !felt) return out;
+  out.state = 'normal';
+  const o = out.objSignals.length, f = out.feltSignals.length;
+  if (out.pain >= 1) out.state = 'prudence';
+  else if (f >= 2 || o >= 2 + (feltAllGood ? 1 : 0) || (f >= 1 && o >= 1)) out.state = 'prudence';
+  if (feltAllGood && o >= 1 && out.state === 'normal') out.notes.push('Ressenti bon : il prime sur les mesures.');
+  if (o === 1 && f === 0 && out.state === 'normal') out.notes.push('Un seul indicateur isolé : aucun ajustement.');
+  return out;
+}
+
+function formePlanned() {
+  const it = getInbox().sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id))[0];
+  if (!it || !it.seance) return null;
+  const ex = Array.isArray(it.seance.exercices) ? it.seance.exercices : [];
+  const total = ex.reduce((n, e) => n + (e && Array.isArray(e.series) ? e.series.length : 0), 0);
+  const heavy = ex.filter(e => e && Array.isArray(e.series) && e.series.length >= 3 && e.phase !== 'warmup' && e.phase !== 'finisher').length;
+  return { nom: typeof it.seance.nom === 'string' ? it.seance.nom.trim().slice(0, 60) : '', n: ex.length, total, heavy };
+}
+function formeSuggestion(ev, plan) {
+  const p = plan ? ' « ' + (plan.nom || 'Séance') + ' » (' + plan.n + ' exercices, ' + plan.total + ' séries)' : ' prévue';
+  if (ev.state === 'indisponible') return 'Pas de donnée récente : la séance préparée reste telle quelle.';
+  if (ev.state === 'normal') return 'Aucun ajustement suggéré : garde la séance' + (plan ? p : ' préparée') + ' telle quelle.';
+  let t = '';
+  if (ev.pain === 2) t += 'Douleur vive : évite les mouvements qui la provoquent et ne force pas ; si elle persiste, fais-la évaluer par un professionnel de santé. ';
+  else if (ev.pain === 1) t += 'Douleur gênante : contourne les exercices qui la sollicitent. ';
+  t += 'Si tu veux alléger la séance' + p + ' : environ −10 % sur les charges (ou garde 2–3 répétitions en réserve), ' +
+    (plan && plan.heavy ? '1 série de moins sur les exercices principaux (≈ ' + (plan.total - plan.heavy) + ' séries au lieu de ' + plan.total + ')' : '1 série de moins sur les exercices principaux') + ', repos +30 s. À toi de décider : rien n\'est modifié automatiquement.';
+  return t;
+}
+
+async function syncForme(force) {
+  const cfg = getFormeCfg();
+  if (!cfg || formeSyncing) return;
+  if (!navigator.onLine) { formeStatus = 'Hors connexion'; return; }
+  if (!force && Date.now() - formeLastSync < FORME_MIN_GAP) return;
+  const base = inboxBaseURL(cfg.url);
+  if (!base) { formeStatus = 'Adresse invalide'; return; }
+  formeSyncing = true; formeLastSync = Date.now();
+  const gen = formeGen, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  formeCtl = ctl;
+  const current = () => { const c = getFormeCfg(); return gen === formeGen && !!c && c.url === cfg.url && c.token === cfg.token; };
+  try {
+    const r = await fetch(base + '/forme', { headers: { Authorization: 'Bearer ' + cfg.token }, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (!current()) return; // déconnecté / config changée / données effacées entre-temps : réponse ignorée
+    if (r.status === 401) { formeStatus = 'Jeton refusé (révoqué ou incorrect)'; return; }
+    if (!r.ok) { formeStatus = 'Service indisponible (' + r.status + ')'; return; }
+    const data = await r.json();
+    if (!current()) return;
+    if (data && data.latest) {
+      const v = formeValidate(data.latest, Date.now());
+      if (!v.ok) formeStatus = 'Donnée reçue refusée (format invalide)';
+      else { localStorage.setItem('forme_latest', JSON.stringify(v.value)); formeStoreHist(v.value); formeStatus = 'Connectée · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+    } else formeStatus = 'Connectée · aucune donnée récente';
+    renderForme();
+  } catch (e) { if (current()) formeStatus = e && e.name === 'AbortError' ? 'Délai dépassé' : 'Hors connexion'; }
+  finally { clearTimeout(to); if (gen === formeGen) { formeSyncing = false; formeCtl = null; } renderFormeCfgStatus(); }
+}
+
+function formeSetFelt(k, v) {
+  const today = formeParisDate(Date.now()), f = getFormeFelt(today) || { date: today, fatigue: null, sommeil: null, courb: null, douleur: null };
+  f[k] = v; localStorage.setItem('forme_felt', JSON.stringify(f)); renderForme();
+}
+function renderForme() {
+  const box = document.getElementById('forme-card'); if (!box) return;
+  box.textContent = '';
+  const cfg = getFormeCfg(), sub = document.getElementById('forme-cfg-sub');
+  const latest = lsJSON('forme_latest', null), today = formeParisDate(Date.now()), felt = getFormeFelt(today);
+  const ev = formeEval(latest && formeValidate(latest, Date.now()).ok ? latest : null, getFormeHist(), felt, today);
+  if (sub) sub.textContent = cfg ? ({ normal: 'Normal', prudence: 'Prudence', indisponible: 'Indisponible' }[ev.state]) : 'Non configuré (facultatif)';
+  if (!cfg && !felt) return; // rien à afficher tant que ce n'est pas configuré ni renseigné
+  const card = impEl('div', 'forme-card forme-' + ev.state);
+  const head = impEl('div', 'forme-head');
+  head.appendChild(impEl('div', 'hero-label', '💓 État de forme'));
+  head.appendChild(impEl('span', 'forme-chip', { normal: 'Normal', prudence: 'Prudence', indisponible: 'Indisponible' }[ev.state]));
+  card.appendChild(head);
+  if (ev.fresh && latest) {
+    const m = impEl('div', 'forme-metrics');
+    const cell = (lab, val) => { const c = impEl('div', 'forme-cell'); c.appendChild(impEl('div', 'forme-val', val)); c.appendChild(impEl('div', 'forme-lab', lab)); m.appendChild(c); };
+    cell('Sommeil', latest.sleep_minutes === null ? '—' : Math.floor(latest.sleep_minutes / 60) + 'h' + String(latest.sleep_minutes % 60).padStart(2, '0'));
+    cell('VFC SDNN', latest.hrv_sdnn_ms === null ? '—' : Math.round(latest.hrv_sdnn_ms) + ' ms' + (latest.hrv_count < FORME_HRV_MIN_N ? ' ⚠' : ''));
+    cell('FC repos', latest.resting_hr_bpm === null ? '—' : latest.resting_hr_bpm + ' bpm' + (latest.resting_hr_date !== latest.date ? ' (veille)' : ''));
+    card.appendChild(m);
+    const t = new Date(latest.captured_at);
+    card.appendChild(impEl('div', 'forme-meta', 'Apple Santé · capté ' + t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) + (latest.hrv_count ? ' · VFC sur ' + latest.hrv_count + ' échantillons' : '')));
+  } else if (cfg) card.appendChild(impEl('div', 'forme-meta', 'Aucune donnée Apple Santé fraîche aujourd\'hui.'));
+  const b = ev.base;
+  if (cfg) card.appendChild(impEl('div', 'forme-meta', 'Ta baseline 14 j : VFC ' + (b.hrv.ok ? Math.round(b.hrv.med) + ' ms' : 'en construction ' + b.hrv.n + '/' + FORME_BASE_MIN) + ' · FC repos ' + (b.rhr.ok ? Math.round(b.rhr.med) + ' bpm' : 'en construction ' + b.rhr.n + '/' + FORME_BASE_MIN)));
+  const sig = ev.feltSignals.concat(ev.objSignals);
+  if (sig.length) card.appendChild(impEl('div', 'forme-meta', 'Signaux : ' + sig.join(', ')));
+  ev.notes.forEach(n => card.appendChild(impEl('div', 'forme-meta', n)));
+  // Ressenti facultatif (local, prime sur les mesures)
+  const fl = impEl('div', 'forme-felt');
+  [['fatigue', 'Fatigue', ['Faible', 'Moyenne', 'Forte']], ['sommeil', 'Sommeil perçu', ['Bon', 'Moyen', 'Mauvais']], ['courb', 'Courbatures', ['Aucune', 'Légères', 'Fortes']], ['douleur', 'Douleur', ['Aucune', 'Gênante', 'Vive']]].forEach(([k, lab, opts]) => {
+    const row = impEl('div', 'forme-row'); row.appendChild(impEl('div', 'forme-rlab', lab));
+    const grp = impEl('div', 'forme-opts');
+    opts.forEach((o, i) => { const bt = impEl('button', 'forme-opt' + (felt && felt[k] === i ? ' on' : ''), o); bt.type = 'button'; bt.setAttribute('data-k', k); bt.setAttribute('data-v', i); bt.addEventListener('click', () => formeSetFelt(k, felt && felt[k] === i ? null : i)); grp.appendChild(bt); });
+    row.appendChild(grp); fl.appendChild(row);
+  });
+  card.appendChild(fl);
+  const sug = impEl('div', 'forme-sugg', formeSuggestion(ev, formePlanned())); sug.id = 'forme-sugg'; card.appendChild(sug);
+  card.appendChild(impEl('div', 'forme-meta', 'Indicatif, non médical. Aucune séance n\'est modifiée automatiquement.'));
+  box.appendChild(card);
+}
+
+// ── Réglages ──
+function renderFormeCfgStatus() { const el = document.getElementById('forme-status'); if (el) el.textContent = formeStatus || (getFormeCfg() ? 'Configuré' : 'Non configuré'); }
+function openFormeCfg() {
+  const c = getFormeCfg() || {};
+  document.getElementById('forme-url').value = c.url || ''; document.getElementById('forme-token').value = '';
+  document.getElementById('forme-token').placeholder = c.token ? '•••••• (enregistré — laisser vide pour le conserver)' : 'Jeton de lecture « forme »';
+  renderFormeCfgStatus(); document.getElementById('forme-modal').classList.add('open');
+}
+const closeFormeCfg = () => document.getElementById('forme-modal').classList.remove('open');
+async function saveFormeCfg() {
+  const url = document.getElementById('forme-url').value.trim(), old = getFormeCfg();
+  const token = document.getElementById('forme-token').value.trim() || (old ? old.token : '');
+  const st = document.getElementById('forme-status');
+  if (!inboxBaseURL(url)) { st.textContent = 'Adresse invalide : https://…workers.dev attendu.'; return; }
+  if (token.length < 24 || /\s/.test(token)) { st.textContent = 'Jeton trop court ou invalide (24 caractères minimum, sans espace).'; return; }
+  formeInvalidate(); // nouvelle configuration : toute requête en cours (ancienne config) est annulée et ignorée
+  localStorage.setItem('forme_cfg', JSON.stringify({ url: inboxBaseURL(url), token }));
+  document.getElementById('forme-token').value = ''; st.textContent = 'Test en cours…';
+  await syncForme(true); renderForme();
+}
+function clearFormeLocal() {
+  if (!confirm('Effacer sur cet appareil les mesures, la baseline et le ressenti de l\'état de forme ? La copie cloud (48 h max) n\'est pas supprimée : une prochaine actualisation peut la recharger. Pour tout effacer : « Supprimer la copie cloud » puis « Déconnecter ».')) return;
+  formeInvalidate();
+  ['forme_latest', 'forme_hist', 'forme_felt'].forEach(k => localStorage.removeItem(k)); formeStatus = 'Données locales effacées'; renderForme(); renderFormeCfgStatus();
+}
+async function purgeFormeCloud() {
+  const cfg = getFormeCfg(), base = cfg && inboxBaseURL(cfg.url); if (!base) return;
+  if (!confirm('Supprimer le dernier agrégat stocké sur ta passerelle ? (copie locale conservée)')) return;
+  try { const r = await fetch(base + '/forme', { method: 'DELETE', headers: { Authorization: 'Bearer ' + cfg.token }, credentials: 'omit', referrerPolicy: 'no-referrer' }); formeStatus = r.ok || r.status === 204 ? 'Copie cloud supprimée' : 'Échec de la suppression (' + r.status + ')'; }
+  catch (e) { formeStatus = 'Hors connexion'; }
+  renderFormeCfgStatus();
+}
+function clearFormeCfg() {
+  if (!confirm('Déconnecter l\'état de forme ? Le jeton sera retiré ; tes données locales aussi. La copie cloud (48 h max) n\'est pas supprimée : utilise d\'abord « Supprimer la copie cloud » si tu veux tout effacer.')) return;
+  formeInvalidate();
+  ['forme_cfg', 'forme_latest', 'forme_hist', 'forme_felt'].forEach(k => localStorage.removeItem(k)); formeStatus = ''; closeFormeCfg(); renderForme();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) { syncForme(false); renderForme(); } });
+window.addEventListener('online', () => { if (db) syncForme(true); });
+window.addEventListener('pageshow', e => { if (e.persisted && db) syncForme(false); });
+
 // ── BOOT ──
 initDB().then(async () => {
   await loadHome();
@@ -2009,6 +2294,7 @@ initDB().then(async () => {
     setTimeout(()=>{ const el=document.getElementById('session-clock'); if(el) el.title='Séance restaurée'; },500);
   }
   syncInbox(true); // boîte de réception privée (no-op si non configurée / hors connexion)
+  syncForme(true); // état de forme (no-op si non configuré / hors connexion)
 });
 </script>
 </body>

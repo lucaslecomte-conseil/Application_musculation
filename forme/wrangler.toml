@@ -1,0 +1,18 @@
+# Worker « état de forme » — DISTINCT de worker/ (boîte de séances).
+# Rien de secret ici : les deux jetons sont des « secrets » Cloudflare, saisis dans le tableau de bord.
+name = "coach-de-poche-forme"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://lucaslecomte-conseil.github.io"
+
+# KV DISTINCT de « coach-inbox » (juridiction UE à choisir à la création). Remplacer l'identifiant.
+[[kv_namespaces]]
+binding = "FORME"
+id = "REMPLACER_PAR_L_ID_DU_NAMESPACE_KV_FORME"
+
+# Aucune journalisation, aucune trace.
+[observability]
+enabled = false
