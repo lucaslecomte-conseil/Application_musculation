@@ -1,0 +1,18 @@
+# Wrangler / Cloudflare (caches et état local)
+.wrangler/
+worker/.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# Divers locaux
+.DS_Store
+*.log
