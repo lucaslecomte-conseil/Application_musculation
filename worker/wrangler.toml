@@ -1,0 +1,18 @@
+# Déploiement par CLI (facultatif — le tableau de bord Cloudflare suffit, voir README.md).
+name = "coach-de-poche-inbox"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://lucaslecomte-conseil.github.io"
+
+[[kv_namespaces]]
+binding = "INBOX"
+id = "REMPLACER_PAR_L_ID_DU_NAMESPACE_KV"   # identifiant (non secret) affiché par Cloudflare
+
+[observability]
+enabled = false   # aucun journal d'exécution conservé
+
+# Les secrets DEPOSIT_TOKEN et READ_TOKEN ne se mettent JAMAIS ici :
+#   npx wrangler secret put DEPOSIT_TOKEN   /   npx wrangler secret put READ_TOKEN

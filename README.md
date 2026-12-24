@@ -94,6 +94,10 @@ Les nombres peuvent être écrits `22.5` ou `"22,5"`. Les champs inconnus sont i
 Tes exercices personnalisés (ceux créés dans l'app) sont aussi reconnus par leur nom.
 </details>
 
+## Boîte de réception privée (facultatif)
+
+Un assistant autorisé peut déposer la séance du jour sur un petit service privé (Cloudflare Worker + KV, plan gratuit) ; l'app l'affiche en **« 📬 Séance prête »** à l'ouverture, **non cochée**, sans la démarrer ni toucher à l'historique ni à un brouillon. Activation, sécurité, coûts et mode de dépôt : voir [`worker/README.md`](worker/README.md). Sans configuration, l'app n'effectue aucune requête réseau supplémentaire.
+
 ## Mise en ligne
 
 Le fichier `index.html` à la racine est servi tel quel par GitHub Pages. Après une mise à jour : recharger la page (sur iPhone, fermer puis rouvrir Safari / l'app installée).
